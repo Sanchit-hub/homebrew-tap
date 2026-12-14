@@ -11,3 +11,9 @@ brew install sanchit-hub/tap/lingerless
 ```
 
 Homebrew builds it from source on your Mac, so there is no "Apple could not verify…" warning. It needs Xcode 16 or later.
+
+## How updates work
+
+A [scheduled workflow](.github/workflows/bump.yml) checks for a new Lingerless release every 6 hours. When it finds one, it points the formula at the new version, builds and tests it on a Mac runner, and only then pushes the change. After that, `brew upgrade lingerless` picks it up.
+
+To update right away, open **Actions › Update Lingerless formula › Run workflow**, or run `scripts/bump-lingerless.sh` locally and commit the result.

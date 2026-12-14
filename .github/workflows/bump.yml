@@ -1,0 +1,36 @@
+name: Update Lingerless formula
+# Checks for a new Lingerless release every 6 hours (or when run by hand from the Actions tab).
+# Before committing, it builds and tests the new formula on a real Mac runner, so a broken
+# release never reaches `brew install`.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bump:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point formula at latest release
+        id: bump
+        run: echo "version=$(scripts/bump-lingerless.sh)" >> "$GITHUB_OUTPUT"
+      - name: Build, test and audit the formula
+        if: steps.bump.outputs.version != '' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "lingerless ${{ steps.bump.outputs.version }}" || true
+          brew tap sanchit-hub/tap "$GITHUB_WORKSPACE"
+          brew install --build-from-source sanchit-hub/tap/lingerless
+          brew test sanchit-hub/tap/lingerless
+          brew audit --strict sanchit-hub/tap/lingerless
+          test -z "$(xattr -p com.apple.quarantine "$(brew --prefix)/opt/lingerless/Lingerless.app" 2>/dev/null)"
+      - name: Publish
+        if: steps.bump.outputs.version != ''
+        run: git push origin HEAD:main
